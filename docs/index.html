@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шопс-радар</title>
+<meta name="claude:search" content="Шопс-радар: список залетевших шопс-постов из сообществ ВКонтакте с товарами Ozon. Посты можно отфильтровать по возрасту, размеру сообщества и категории, а отсортировать по тому, во сколько раз пост обогнал обычные посты сообщества. Светлая страница с радаром в шапке и карточками постов, похожа на сервисы аналитики трендов.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#1d4a5c);--mute:light-dark(#3d5f6c,#9cc3d1);--hot:#ff2e7e;--hotbg:light-dark(#ffe3ee,#4a1430)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--ink);color:var(--bg)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;padding-block:28px}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 12px}
+header p{margin:0 0 18px;max-width:60ch;opacity:.85}
+.stats{display:flex;flex-wrap:wrap;gap:28px}
+.stats b{display:block;font:500 34px/1 "Space Grotesk",sans-serif;color:var(--hot)}
+.stats span{font-size:14px;opacity:.8}
+#radar{width:100%;max-width:340px;justify-self:center;aspect-ratio:1}
+.sweep{transform-origin:100px 100px;animation:spin 4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.sweep{animation:none}}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding-block:12px}
+label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+select,input[type=search]{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=search]{width:220px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}
+.chk input{width:20px;height:20px;accent-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+main .wrap{padding-block:22px 40px}
+.info{color:var(--mute);font-size:14px;margin:0 0 14px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.post.hot{border-color:var(--hot)}
+.ph{display:block;margin:-16px -16px 0;aspect-ratio:4/3;background:var(--bg);border-radius:13px 13px 0 0;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.grp{font-weight:600;text-decoration:none}
+.grp small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.x{flex:none;font:700 22px/1 "Space Grotesk",sans-serif;color:var(--hot);background:var(--hotbg);padding:8px 10px;border-radius:10px;text-align:center}
+.x small{display:block;font:400 11px Inter,sans-serif;color:var(--ink);margin-top:2px}
+.txt{margin:0;font-size:15px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.nums{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute)}
+.nums b{color:var(--ink);font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.links a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;border:1px solid var(--line);text-decoration:none;font-size:15px}
+.links a.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--mute);align-self:start}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:28px;max-width:640px}
+.empty h2{margin:0 0 8px;font-size:24px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{padding-block:18px}
+@media(max-width:720px){header .wrap{grid-template-columns:1fr}#radar{max-width:200px;grid-row:1}input[type=search]{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <h1>Шопс-радар</h1>
+    <p>Шопс-посты из сообществ ВКонтакте, которые залетели: набрали в разы больше просмотров, чем обычно бывает в их сообществе. Нажми на пост, чтобы открыть его, или сразу на товар.</p>
+    <div class="stats">
+      <div><b class="num" id="sHot">0</b><span>залетели</span></div>
+      <div><b class="num" id="sAll">0</b><span>шопсов на радаре</span></div>
+      <div><b class="num" id="sGroups">0</b><span>сообществ</span></div>
+    </div>
+  </div>
+  <svg id="radar" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><radialGradient id="g"><stop offset="0" stop-color="#ff2e7e" stop-opacity=".55"/><stop offset="1" stop-color="#ff2e7e" stop-opacity="0"/></radialGradient></defs>
+    <g fill="none" stroke="#dff1f7" stroke-opacity=".35">
+      <circle cx="100" cy="100" r="95"/><circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="36"/>
+      <path d="M100 5v190M5 100h190"/>
+    </g>
+    <path class="sweep" d="M100 100L100 5A95 95 0 0 1 182 52Z" fill="url(#g)"/>
+    <g id="dots"></g>
+    <circle cx="100" cy="100" r="4" fill="#ff2e7e"/>
+  </svg>
+</div></header>
+
+<div class="bar"><div class="wrap">
+  <label>Возраст поста
+    <select id="age"><option value="1">за сутки</option><option value="3">за 3 дня</option><option value="7" selected>за 7 дней</option><option value="30">за 30 дней</option></select>
+  </label>
+  <label>Сообщество от
+    <select id="mem"><option value="0">любое</option><option value="1000" selected>1 000</option><option value="10000">10 000</option><option value="50000">50 000</option></select>
+  </label>
+  <label>Категория
+    <select id="cat"><option value="">все</option><option>Дом и сад</option><option>Красота и одежда</option><option>Авто и для мужчин</option><option>Шитьё и рукоделие</option><option>Другое</option></select>
+  </label>
+  <label>Сортировка
+    <select id="sort"><option value="s">во сколько раз залетел</option><option value="v">просмотры</option><option value="l">лайки</option><option value="d">самые свежие</option></select>
+  </label>
+  <label>Поиск
+    <input type="search" id="q" placeholder="товар или сообщество">
+  </label>
+  <label class="chk"><input type="checkbox" id="hot" checked> только залетевшие</label>
+</div></div>
+
+<main><div class="wrap">
+  <p class="info" id="info">Загружаю данные радара…</p>
+  <div id="list"></div>
+</div></main>
+
+<footer><div class="wrap">Залетевший шопс: пост с товаром Ozon, у которого просмотров минимум в 3 раза больше, чем у обычного поста этого сообщества. Данные обновляются при каждом сборе.</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe=u=>/^https:\/\//.test(u||'')?u:'';
+const fmt=n=>(n|0).toLocaleString('ru-RU');
+let posts=[],meta=null;
+const F=['age','mem','cat','sort','q','hot'];
+try{const s=JSON.parse(localStorage.getItem('radarF')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
+const save=()=>{try{localStorage.setItem('radarF',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
+
+function ago(t){const h=(Date.now()/1000-t)/3600;if(h<1)return'меньше часа назад';if(h<24)return Math.round(h)+' ч назад';const d=Math.round(h/24);return d+(d===1?' день':d<5?' дня':' дней')+' назад'}
+
+function render(){
+  const age=+$('age').value,mem=+$('mem').value,cat=$('cat').value,sort=$('sort').value,q=$('q').value.trim().toLowerCase(),hot=$('hot').checked;
+  const now=Date.now()/1000;
+  let r=posts.filter(p=>now-p.date<=age*86400&&(p.members|0)>=mem&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
+  const key={s:p=>p.score,v:p=>p.views,l:p=>p.likes,d:p=>p.date}[sort];
+  r.sort((a,b)=>key(b)-key(a));
+  const groups=new Set(posts.map(p=>p.group));
+  $('sAll').textContent=fmt(posts.length);
+  $('sHot').textContent=fmt(posts.filter(p=>p.score>=3&&now-p.date<=7*86400).length);
+  $('sGroups').textContent=fmt(groups.size);
+  $('dots').innerHTML=posts.filter(p=>p.score>=3).slice(0,24).map((p,i)=>{const a=i*2.4,d=20+((p.score*13+i*7)%70);return`<circle cx="${(100+Math.cos(a)*d).toFixed(1)}" cy="${(100+Math.sin(a)*d).toFixed(1)}" r="3" fill="#ff2e7e"/>`}).join('');
+  const when=meta?.lastRun?'Последний сбор: '+new Date(meta.lastRun).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'';
+  $('info').textContent=when+(posts.length?'Показано '+fmt(r.length)+' из '+fmt(posts.length)+'.':'');
+  if(!posts.length){$('list').innerHTML=`<div class="empty"><h2>Радар ещё не запускался</h2><p>Как только пройдёт первый сбор по сообществам ВКонтакте, здесь появятся залетевшие шопсы.</p></div>`;return}
+  if(!r.length){$('list').innerHTML=`<div class="empty"><h2>Ничего не нашлось</h2><p>Попробуй взять посты за больший срок или выключить «только залетевшие».</p></div>`;return}
+  $('list').innerHTML=r.slice(0,300).map(p=>`<article class="post${p.score>=3?' hot':''}">${safe(p.photo)?`<a class="ph" href="${esc(safe(p.url))}"><img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>`:''}
+    <div class="top"><a class="grp" href="${esc(safe(p.groupUrl))}">${esc(p.group)}<small>${fmt(p.members)} подписчиков · ${esc(ago(p.date))}</small></a>
+    <div class="x">×${esc((+p.score).toFixed(1))}<small>к обычным</small></div></div>
+    <span class="tag">${esc(p.category)}</span>
+    <p class="txt">${esc(p.text)}</p>
+    <div class="nums"><span><b>${fmt(p.views)}</b> просм.</span><span><b>${fmt(p.likes)}</b> лайков</span><span><b>${fmt(p.reposts)}</b> репостов</span><span><b>${fmt(p.comments)}</b> комм.</span></div>
+    <div class="links"><a class="main" href="${esc(safe(p.url))}">Открыть пост</a>${safe(p.product)?`<a href="${esc(p.product)}">Товар</a>`:''}</div>
+  </article>`).join('');
+}
+F.forEach(k=>$(k).addEventListener('input',()=>{save();render()}));
+render();
+
+fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{posts=Array.isArray(d.posts)?d.posts:[];meta={lastRun:d.lastRun};render()}).catch(()=>{$('info').textContent='Данные пока не собраны. Первый сбор появится после запуска радара.'});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+name: Сбор шопсов
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # каждый день в 06:00 по Москве
+  workflow_dispatch:       # кнопка «Run workflow» для запуска вручную
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать залетевшие шопсы
+        shell: pwsh
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+        run: ./collector/collect.ps1
+      - name: Сохранить данные
+        run: |
+          git config user.name "shops-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data.json
+          git commit -m "Свежие шопсы $(date -u +%Y-%m-%d)" || echo "Нет изменений"
+          git push

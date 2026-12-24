@@ -109,14 +109,17 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
     foreach ($p in $items) {
       $blob = [string]$p.text + ' ' + (($p.attachments | Where-Object { $_.type -eq 'link' } | ForEach-Object { $_.link.url + ' ' + $_.link.title }) -join ' ')
       if ($blob -notmatch $shopRe) { continue }
+      if ($blob -match 'wildberries\.ru|wb\.ru|wildberries|вайлдберриз' -and $blob -notmatch $linkRe) { continue }   # только Озон
       $score = [math]::Round($p.views.count / $median, 2)
       if ($score -lt 1.5) { continue }
       $product = ''
       if ($blob -match $linkRe) { $product = $Matches[0] }
       $photo = ''
-      $att = @($p.attachments | Where-Object { $_.type -eq 'photo' -or ($_.type -eq 'link' -and $_.link.photo) } | Select-Object -First 1)
+      # настоящее фото поста, иначе обложка видео (превью ссылок пропускаем: там логотип магазина)
+      $att = @($p.attachments | Where-Object { $_.type -eq 'photo' } | Select-Object -First 1)
+      if (-not $att) { $att = @($p.attachments | Where-Object { $_.type -eq 'video' -and $_.video.image } | Select-Object -First 1) }
       if ($att) {
-        $sizes = if ($att[0].type -eq 'photo') { $att[0].photo.sizes } else { $att[0].link.photo.sizes }
+        $sizes = if ($att[0].type -eq 'photo') { $att[0].photo.sizes } else { $att[0].video.image }
         $best = @($sizes | Where-Object { $_.width -ge 400 } | Sort-Object width | Select-Object -First 1)
         if (-not $best) { $best = @($sizes | Sort-Object width -Descending | Select-Object -First 1) }
         if ($best -and $best[0].url -match '^https://') { $photo = $best[0].url }
@@ -138,7 +141,10 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
   "Проверено сообществ: $([math]::Min($i + 4, $groups.Count)) из $($groups.Count)"
 }
 
-$sorted = @($res | Sort-Object { - $_.score })
+$dup = @{}
+$sorted = @($res | Sort-Object { - $_.score } | Where-Object {
+  $k = ($_.text -replace '[^\p{L}\p{N}]', '').ToLower(); if ($k.Length -gt 80) { $k = $k.Substring(0, 80) }
+  if (-not $k -or -not $dup.ContainsKey($k)) { if ($k) { $dup[$k] = 1 }; $true } else { $false } })
 $data = [ordered]@{ lastRun = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); groups = $okGroups; posts = $sorted }
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 [IO.File]::WriteAllText($Out, (ConvertTo-Json $data -Depth 5 -Compress), (New-Object System.Text.UTF8Encoding($false)))

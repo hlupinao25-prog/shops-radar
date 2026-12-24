@@ -2,7 +2,7 @@ name: Сбор шопсов
 
 on:
   schedule:
-    - cron: '0 3 * * *'   # каждый день в 06:00 по Москве
+    - cron: '0 6 * * *'   # каждый день в 09:00 по Москве
   workflow_dispatch:       # кнопка «Run workflow» для запуска вручную
 
 permissions:

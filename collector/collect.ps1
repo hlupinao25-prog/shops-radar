@@ -37,7 +37,9 @@ function Invoke-Vk($method, $params) {
   throw "VK $method : слишком много запросов"
 }
 
-$shopRe = 'ozon\.ru|ozon\.click|\bozon\b|озон'
+$shopRe = 'ozon\.ru|ozon\.click|\bozon\b|озон|7704217370|интернет решения'
+# Озон Блогер: рекламная ссылка программы (advRef, adb-direct) или маркировка рекламы Озона
+$blogRe = 'advref=|adb-direct|7704217370|интернет решения'
 $linkRe = 'https?://[^\s"<>]*(ozon\.ru|ozon\.click)[^\s"<>]*'
 # Порядок важен: берётся первая подходящая категория.
 $cats = [ordered]@{
@@ -51,7 +53,7 @@ $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $errors = New-Object System.Collections.ArrayList
 
 # 1. Находим сообщества: ищем Озон-посты за 7 дней по всему ВК.
-$queries = 'озон', 'ozon', 'находки с озон', 'находки озон', 'ozon.ru', 'с озона', 'на озоне', 'артикул озон'
+$queries = 'озон', 'ozon', 'находки с озон', 'находки озон', 'ozon.ru', 'с озона', 'на озоне', 'артикул озон', '7704217370', 'Интернет Решения', 'Перейти на Ozon', 'озон блогер'
 $found = @{}
 foreach ($q in $queries) {
   $from = ''
@@ -111,6 +113,7 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
     foreach ($p in $items) {
       $blob = [string]$p.text + ' ' + (($p.attachments | Where-Object { $_.type -eq 'link' } | ForEach-Object { $_.link.url + ' ' + $_.link.title }) -join ' ')
       if ($blob -notmatch $shopRe) { continue }
+      $kind = if ($blob -match $blogRe) { 'blogger' } else { 'shops' }
       if ($blob -match 'wildberries\.ru|wb\.ru|wildberries|вайлдберриз' -and $blob -notmatch $linkRe) { continue }   # только Озон
       $score = [math]::Round($p.views.count / $median, 2)
       if ($score -lt 1.5) { continue }
@@ -136,7 +139,7 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
         url = "https://vk.com/wall$(-$g.id)_$($p.id)"; product = $product; photo = $photo; text = $text
         date = [int64]$p.date; views = [int]$p.views.count; likes = [int]$p.likes.count
         reposts = [int]$p.reposts.count; comments = [int]$p.comments.count
-        median = [int]$median; score = $score; category = $cat
+        median = [int]$median; score = $score; category = $cat; kind = $kind
       })
     }
   }

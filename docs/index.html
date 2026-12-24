@@ -31,6 +31,9 @@ header p{margin:0 0 18px;max-width:60ch;opacity:.85}
 label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
 select,input[type=search]{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 input[type=search]{width:220px}
+.tabs{display:flex;gap:8px;width:100%}
+.tabs button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}
 .chk input{width:20px;height:20px;accent-color:var(--hot)}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -67,7 +70,7 @@ footer .wrap{padding-block:18px}
     <p>Шопс-посты из сообществ ВКонтакте, которые залетели: набрали в разы больше просмотров, чем обычно бывает в их сообществе. Нажми на пост, чтобы открыть его, или сразу на товар.</p>
     <div class="stats">
       <div><b class="num" id="sHot">0</b><span>залетели</span></div>
-      <div><b class="num" id="sAll">0</b><span>шопсов на радаре</span></div>
+      <div><b class="num" id="sAll">0</b><span>постов на радаре</span></div>
       <div><b class="num" id="sGroups">0</b><span>сообществ</span></div>
     </div>
   </div>
@@ -84,6 +87,7 @@ footer .wrap{padding-block:18px}
 </div></header>
 
 <div class="bar"><div class="wrap">
+  <div class="tabs" role="group" aria-label="Что показать"><button type="button" id="tShops" aria-pressed="true">Шопсы</button><button type="button" id="tBlog" aria-pressed="false">Озон Блогер</button></div>
   <label>Возраст поста
     <select id="age"><option value="1">за сутки</option><option value="3">за 3 дня</option><option value="7" selected>за 7 дней</option><option value="30">за 30 дней</option></select>
   </label>
@@ -107,7 +111,7 @@ footer .wrap{padding-block:18px}
   <div id="list"></div>
 </div></main>
 
-<footer><div class="wrap">Залетевший шопс: пост с товаром Ozon, у которого просмотров минимум в 3 раза больше, чем у обычного поста этого сообщества. Данные обновляются при каждом сборе.</div></footer>
+<footer><div class="wrap">Шопсы: посты с товарами Ozon. Озон Блогер: посты с рекламной ссылкой Озон Блогера или пометкой «Реклама ООО Интернет Решения». Залетел: пост, у которого просмотров минимум в 3 раза больше, чем у обычного поста этого сообщества. Данные обновляются при каждом сборе.</div></footer>
 
 <script>
 {
@@ -115,7 +119,9 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
 const fmt=n=>(n|0).toLocaleString('ru-RU');
-let posts=[],meta=null,loading=true;
+let posts=[],meta=null,loading=true,tab=location.hash==='#blogger'?'blogger':'shops';
+const kindOf=p=>p.kind==='blogger'?'blogger':'shops';
+function setTab(t){tab=t;$('tShops').setAttribute('aria-pressed',t==='shops');$('tBlog').setAttribute('aria-pressed',t==='blogger');try{history.replaceState(null,'',t==='blogger'?'#blogger':location.pathname+location.search)}catch(e){};render()}
 const F=['age','mem','cat','sort','q','hot'];
 try{const s=JSON.parse(localStorage.getItem('radarF2')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
 const save=()=>{try{localStorage.setItem('radarF2',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
@@ -125,16 +131,17 @@ function ago(t){const h=(Date.now()/1000-t)/3600;if(h<1)return'меньше ча
 function render(){
   const age=+$('age').value,mem=+$('mem').value,cat=$('cat').value,sort=$('sort').value,q=$('q').value.trim().toLowerCase(),hot=$('hot').checked;
   const now=Date.now()/1000;
-  let r=posts.filter(p=>now-p.date<=age*86400&&(!mem||(p.members|0)<=mem)&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
+  const all=posts.filter(p=>kindOf(p)===tab);
+  let r=all.filter(p=>now-p.date<=age*86400&&(!mem||(p.members|0)<=mem)&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
   const key={s:p=>p.score,v:p=>p.views,l:p=>p.likes,d:p=>p.date}[sort];
   r.sort((a,b)=>key(b)-key(a));
-  const groups=new Set(posts.map(p=>p.group));
-  $('sAll').textContent=fmt(posts.length);
-  $('sHot').textContent=fmt(posts.filter(p=>p.score>=3&&now-p.date<=7*86400).length);
+  const groups=new Set(all.map(p=>p.group));
+  $('sAll').textContent=fmt(all.length);
+  $('sHot').textContent=fmt(all.filter(p=>p.score>=3&&now-p.date<=7*86400).length);
   $('sGroups').textContent=fmt(groups.size);
-  $('dots').innerHTML=posts.filter(p=>p.score>=3).slice(0,24).map((p,i)=>{const a=i*2.4,d=20+((p.score*13+i*7)%70);return`<circle cx="${(100+Math.cos(a)*d).toFixed(1)}" cy="${(100+Math.sin(a)*d).toFixed(1)}" r="3" fill="#ff2e7e"/>`}).join('');
+  $('dots').innerHTML=all.filter(p=>p.score>=3).slice(0,24).map((p,i)=>{const a=i*2.4,d=20+((p.score*13+i*7)%70);return`<circle cx="${(100+Math.cos(a)*d).toFixed(1)}" cy="${(100+Math.sin(a)*d).toFixed(1)}" r="3" fill="#ff2e7e"/>`}).join('');
   const when=meta?.lastRun?'Последний сбор: '+new Date(meta.lastRun).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'';
-  $('info').textContent=when+(posts.length?'Показано '+fmt(r.length)+' из '+fmt(posts.length)+'.':'');
+  $('info').textContent=when+(all.length?'Показано '+fmt(r.length)+' из '+fmt(all.length)+'.':'');
   if(loading){$('list').innerHTML=`<div class="empty"><h2>Загружаю шопсы…</h2><p>Секунду, данных много.</p></div>`;return}
   if(!posts.length){$('list').innerHTML=`<div class="empty"><h2>Радар ещё не запускался</h2><p>Как только пройдёт первый сбор по сообществам ВКонтакте, здесь появятся залетевшие шопсы.</p></div>`;return}
   if(!r.length){$('list').innerHTML=`<div class="empty"><h2>Ничего не нашлось</h2><p>Попробуй взять посты за больший срок или выключить «только залетевшие».</p></div>`;return}
@@ -148,6 +155,8 @@ function render(){
   </article>`).join('');
 }
 F.forEach(k=>$(k).addEventListener('input',()=>{save();render()}));
+$('tShops').addEventListener('click',()=>setTab('shops'));$('tBlog').addEventListener('click',()=>setTab('blogger'));
+addEventListener('hashchange',()=>setTab(location.hash==='#blogger'?'blogger':'shops'));setTab(tab);
 render();
 
 fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{loading=false;posts=Array.isArray(d.posts)?d.posts:[];meta={lastRun:d.lastRun};render()}).catch(()=>{loading=false;render();$('info').textContent='Данные пока не собраны. Первый сбор появится после запуска радара.'});

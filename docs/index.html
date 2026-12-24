@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Шопс-радар</title>
-<meta name="claude:search" content="Шопс-радар: список залетевших шопс-постов из сообществ ВКонтакте с товарами Ozon. Посты можно отфильтровать по возрасту, размеру сообщества и категории, а отсортировать по тому, во сколько раз пост обогнал обычные посты сообщества. Светлая страница с радаром в шапке и карточками постов, похожа на сервисы аналитики трендов.">
+<meta name="claude:search" content="Шопс-радар: список залетевших шопс-постов из сообществ ВКонтакте с товарами Ozon. Посты можно отфильтровать по возрасту, размеру сообщества (от маленьких до 1 000 подписчиков) и категории, а отсортировать по тому, во сколько раз пост обогнал обычные посты сообщества. Светлая страница с радаром в шапке и карточками постов, похожа на сервисы аналитики трендов.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -87,8 +87,8 @@ footer .wrap{padding-block:18px}
   <label>Возраст поста
     <select id="age"><option value="1">за сутки</option><option value="3">за 3 дня</option><option value="7" selected>за 7 дней</option><option value="30">за 30 дней</option></select>
   </label>
-  <label>Сообщество от
-    <select id="mem"><option value="0">любое</option><option value="1000" selected>1 000</option><option value="10000">10 000</option><option value="50000">50 000</option></select>
+  <label>Размер сообщества
+    <select id="mem"><option value="1000">до 1 000</option><option value="10000">до 10 000</option><option value="50000">до 50 000</option><option value="0" selected>любое</option></select>
   </label>
   <label>Категория
     <select id="cat"><option value="">все</option><option>Дом и сад</option><option>Красота и одежда</option><option>Авто и для мужчин</option><option>Шитьё и рукоделие</option><option>Другое</option></select>
@@ -117,15 +117,15 @@ const safe=u=>/^https:\/\//.test(u||'')?u:'';
 const fmt=n=>(n|0).toLocaleString('ru-RU');
 let posts=[],meta=null;
 const F=['age','mem','cat','sort','q','hot'];
-try{const s=JSON.parse(localStorage.getItem('radarF')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
-const save=()=>{try{localStorage.setItem('radarF',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('radarF2')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
+const save=()=>{try{localStorage.setItem('radarF2',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
 
 function ago(t){const h=(Date.now()/1000-t)/3600;if(h<1)return'меньше часа назад';if(h<24)return Math.round(h)+' ч назад';const d=Math.round(h/24);return d+(d===1?' день':d<5?' дня':' дней')+' назад'}
 
 function render(){
   const age=+$('age').value,mem=+$('mem').value,cat=$('cat').value,sort=$('sort').value,q=$('q').value.trim().toLowerCase(),hot=$('hot').checked;
   const now=Date.now()/1000;
-  let r=posts.filter(p=>now-p.date<=age*86400&&(p.members|0)>=mem&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
+  let r=posts.filter(p=>now-p.date<=age*86400&&(!mem||(p.members|0)<=mem)&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
   const key={s:p=>p.score,v:p=>p.views,l:p=>p.likes,d:p=>p.date}[sort];
   r.sort((a,b)=>key(b)-key(a));
   const groups=new Set(posts.map(p=>p.group));

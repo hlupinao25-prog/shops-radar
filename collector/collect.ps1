@@ -71,7 +71,7 @@ foreach ($q in $queries) {
   }
 }
 
-# 2. Размер сообществ: оставляем открытые от 1000 подписчиков.
+# 2. Размер сообществ: оставляем открытые от 50 подписчиков.
 $ids = @($found.Keys) + $names
 $groups = @()
 for ($i = 0; $i -lt $ids.Count; $i += 400) {
@@ -81,10 +81,12 @@ for ($i = 0; $i -lt $ids.Count; $i += 400) {
 }
 $extra = @{}; foreach ($n in $names) { $extra[$n] = 1 }
 $seen = @{}
-$groups = @($groups | Where-Object { $_.is_closed -eq 0 -and ($_.members_count -ge 1000 -or $extra.ContainsKey($_.screen_name)) } |
-  Sort-Object { if ($found.ContainsKey("$($_.id)")) { - $found["$($_.id)"] } else { 0 } } |
+# Маленькие сообщества тоже нужны: сортируем по тому, сколько просмотров набрал
+# найденный пост на одного подписчика, так маленькие с залетевшим постом идут первыми.
+$groups = @($groups | Where-Object { $_.is_closed -eq 0 -and ($_.members_count -ge 50 -or $extra.ContainsKey($_.screen_name)) } |
+  Sort-Object { if ($found.ContainsKey("$($_.id)")) { - $found["$($_.id)"] / [math]::Max(100, $_.members_count) } else { 0 } } |
   Where-Object { if ($seen.ContainsKey("$($_.id)")) { $false } else { $seen["$($_.id)"] = 1; $true } } |
-  Select-Object -First 400)
+  Select-Object -First 500)
 "Нашла сообществ: $($found.Count), проверяю: $($groups.Count)"
 
 # 3. Стены сообществ: по 4 за один запрос (execute).

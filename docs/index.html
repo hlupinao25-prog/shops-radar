@@ -115,7 +115,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
 const fmt=n=>(n|0).toLocaleString('ru-RU');
-let posts=[],meta=null;
+let posts=[],meta=null,loading=true;
 const F=['age','mem','cat','sort','q','hot'];
 try{const s=JSON.parse(localStorage.getItem('radarF2')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
 const save=()=>{try{localStorage.setItem('radarF2',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
@@ -135,6 +135,7 @@ function render(){
   $('dots').innerHTML=posts.filter(p=>p.score>=3).slice(0,24).map((p,i)=>{const a=i*2.4,d=20+((p.score*13+i*7)%70);return`<circle cx="${(100+Math.cos(a)*d).toFixed(1)}" cy="${(100+Math.sin(a)*d).toFixed(1)}" r="3" fill="#ff2e7e"/>`}).join('');
   const when=meta?.lastRun?'Последний сбор: '+new Date(meta.lastRun).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'';
   $('info').textContent=when+(posts.length?'Показано '+fmt(r.length)+' из '+fmt(posts.length)+'.':'');
+  if(loading){$('list').innerHTML=`<div class="empty"><h2>Загружаю шопсы…</h2><p>Секунду, данных много.</p></div>`;return}
   if(!posts.length){$('list').innerHTML=`<div class="empty"><h2>Радар ещё не запускался</h2><p>Как только пройдёт первый сбор по сообществам ВКонтакте, здесь появятся залетевшие шопсы.</p></div>`;return}
   if(!r.length){$('list').innerHTML=`<div class="empty"><h2>Ничего не нашлось</h2><p>Попробуй взять посты за больший срок или выключить «только залетевшие».</p></div>`;return}
   $('list').innerHTML=r.slice(0,300).map(p=>`<article class="post${p.score>=3?' hot':''}">${safe(p.photo)?`<a class="ph" href="${esc(safe(p.url))}"><img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>`:''}
@@ -149,7 +150,7 @@ function render(){
 F.forEach(k=>$(k).addEventListener('input',()=>{save();render()}));
 render();
 
-fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{posts=Array.isArray(d.posts)?d.posts:[];meta={lastRun:d.lastRun};render()}).catch(()=>{$('info').textContent='Данные пока не собраны. Первый сбор появится после запуска радара.'});
+fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{loading=false;posts=Array.isArray(d.posts)?d.posts:[];meta={lastRun:d.lastRun};render()}).catch(()=>{loading=false;render();$('info').textContent='Данные пока не собраны. Первый сбор появится после запуска радара.'});
 }
 </script>
 </body>

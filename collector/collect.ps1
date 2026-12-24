@@ -39,7 +39,7 @@ function Invoke-Vk($method, $params) {
 
 $shopRe = 'ozon\.ru|ozon\.click|\bozon\b|озон|7704217370|интернет решения'
 # Озон Блогер: рекламная ссылка программы (advRef, adb-direct) или маркировка рекламы Озона
-$blogRe = 'advref=|adb-direct|7704217370|интернет решения'
+$blogRe = 'advref=|adb-direct|7704217370|интернет решения|ozon\.ru/p/|s\.ozon\.ru|информация о рекламодател|erid'
 $linkRe = 'https?://[^\s"<>]*(ozon\.ru|ozon\.click)[^\s"<>]*'
 # Порядок важен: берётся первая подходящая категория.
 $cats = [ordered]@{
@@ -111,9 +111,9 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
     if ($v.Count -lt 3) { continue }
     $median = [math]::Max(1, $v[[int][math]::Floor($v.Count / 2)])
     foreach ($p in $items) {
-      $blob = [string]$p.text + ' ' + (($p.attachments | Where-Object { $_.type -eq 'link' } | ForEach-Object { $_.link.url + ' ' + $_.link.title }) -join ' ')
+      $blob = [string]$p.text + ' ' + (($p.copy_history | ForEach-Object { [string]$_.text }) -join ' ') + ' ' + (($p.attachments | Where-Object { $_.type -eq 'link' } | ForEach-Object { $_.link.url + ' ' + $_.link.title }) -join ' ')
       if ($blob -notmatch $shopRe) { continue }
-      $kind = if ($blob -match $blogRe) { 'blogger' } else { 'shops' }
+      $kind = if ($blob -match $blogRe -or $p.marked_as_ads -eq 1) { 'blogger' } else { 'shops' }
       if ($blob -match 'wildberries\.ru|wb\.ru|wildberries|вайлдберриз' -and $blob -notmatch $linkRe) { continue }   # только Озон
       $score = [math]::Round($p.views.count / $median, 2)
       if ($score -lt 1.5) { continue }

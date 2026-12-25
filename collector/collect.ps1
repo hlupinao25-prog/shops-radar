@@ -107,7 +107,35 @@ for ($i = 0; $i -lt $groups.Count; $i += 4) {
     $g = $batch[$j]; $wall = $walls[$j]
     if (-not $wall -or -not $wall.items) { continue }
     $okGroups++
-    $items = @($wall.items | Where-Object { -not $_.is_pinned -and $_.views -and ($now - $_.date) -le 30 * 86400 })
+    # Клипы: сравниваем просмотры клипа с обычными клипами этого сообщества.
+    $clips = @($wall.items | Where-Object { -not $_.is_pinned -and ($now - $_.date) -le 30 * 86400 } | ForEach-Object {
+      $cv = @($_.attachments | Where-Object { $_.type -eq 'video' -and $_.video.type -eq 'short_video' } | Select-Object -First 1)
+      if ($cv) { [pscustomobject]@{ p = $_; v = $cv[0].video } } })
+    $cvs = @($clips | ForEach-Object { [int]$_.v.views } | Sort-Object)
+    if ($cvs.Count -ge 3) {
+      $cmed = [math]::Max(1, $cvs[[int][math]::Floor($cvs.Count / 2)])
+      foreach ($c in $clips) {
+        $cs = [math]::Round([int]$c.v.views / $cmed, 2)
+        if ($cs -lt 1.5 -or [int]$c.v.views -lt 300) { continue }
+        $img = @($c.v.image | Where-Object { $_.width -ge 400 } | Sort-Object width | Select-Object -First 1)
+        if (-not $img) { $img = @($c.v.image | Sort-Object width -Descending | Select-Object -First 1) }
+        $ct = ((@([string]$c.p.text, [string]$c.v.title, [string]$c.v.description) | Where-Object { $_.Trim() } | Select-Object -First 1) -replace '\s+', ' ')
+        if ($ct.Length -gt 280) { $ct = $ct.Substring(0, 280) + '…' }
+        $cat = 'Другое'; $low = $ct.ToLower()
+        foreach ($k in $cats.Keys) { if ($low -match $cats[$k]) { $cat = $k; break } }
+        $cblob = [string]$c.p.text + ' ' + [string]$c.v.description
+        $cprod = ''; if ($cblob -match $linkRe) { $cprod = $Matches[0] }
+        [void]$res.Add([ordered]@{
+          group = $g.name; groupUrl = "https://vk.com/$($g.screen_name)"; members = [int]$g.members_count
+          url = "https://vk.com/clip$($c.v.owner_id)_$($c.v.id)"; product = $cprod
+          photo = $(if ($img -and $img[0].url -match '^https://') { $img[0].url } else { '' }); text = $ct
+          date = [int64]$c.p.date; views = [int]$c.v.views; likes = [int]$c.v.likes.count
+          reposts = [int]$c.v.reposts.count; comments = [int]$c.v.comments
+          median = [int]$cmed; score = $cs; category = $cat; kind = 'clips'; dur = [int]$c.v.duration
+        })
+      }
+    }
+    $items =@($wall.items | Where-Object { -not $_.is_pinned -and $_.views -and ($now - $_.date) -le 30 * 86400 })
     $v = @($items | ForEach-Object { [int]$_.views.count } | Sort-Object)
     if ($v.Count -lt 3) { continue }
     $median = [math]::Max(1, $v[[int][math]::Floor($v.Count / 2)])
@@ -151,6 +179,9 @@ $dup = @{}
 $sorted = @($res | Sort-Object { - $_.score } | Where-Object {
   $k = ($_.text -replace '[^\p{L}\p{N}]', '').ToLower(); if ($k.Length -gt 80) { $k = $k.Substring(0, 80) }
   if (-not $k -or -not $dup.ContainsKey($k)) { if ($k) { $dup[$k] = 1 }; $true } else { $false } })
+# Клипов много: оставляем 1500 самых залетевших, чтобы сайт грузился быстро.
+$nc = 0
+$sorted = @($sorted | Where-Object { if ($_.kind -ne 'clips') { $true } else { $nc++; $nc -le 1500 } })
 $data = [ordered]@{ lastRun = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); groups = $okGroups; posts = $sorted }
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 [IO.File]::WriteAllText($Out, (ConvertTo-Json $data -Depth 5 -Compress), (New-Object System.Text.UTF8Encoding($false)))

@@ -43,6 +43,7 @@ main .wrap{padding-block:22px 40px}
 .post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .post.hot{border-color:var(--hot)}
 .ph{display:block;margin:-16px -16px 0;aspect-ratio:4/3;background:var(--bg);border-radius:13px 13px 0 0;overflow:hidden}
+.clips .ph{aspect-ratio:9/16;max-height:520px}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .grp{font-weight:600;text-decoration:none}
@@ -87,7 +88,7 @@ footer .wrap{padding-block:18px}
 </div></header>
 
 <div class="bar"><div class="wrap">
-  <div class="tabs" role="group" aria-label="Что показать"><button type="button" id="tShops" aria-pressed="true">Шопсы</button><button type="button" id="tBlog" aria-pressed="false">Озон Блогер</button></div>
+  <div class="tabs" role="group" aria-label="Что показать"><button type="button" id="tShops" aria-pressed="true">Шопсы</button><button type="button" id="tBlog" aria-pressed="false">Озон Блогер</button><button type="button" id="tClips" aria-pressed="false">Клипы</button></div>
   <label>Возраст поста
     <select id="age"><option value="1">за сутки</option><option value="3">за 3 дня</option><option value="7" selected>за 7 дней</option><option value="30">за 30 дней</option></select>
   </label>
@@ -119,9 +120,9 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
 const fmt=n=>(n|0).toLocaleString('ru-RU');
-let posts=[],meta=null,loading=true,tab=location.hash==='#blogger'?'blogger':'shops';
-const kindOf=p=>p.kind==='blogger'?'blogger':'shops';
-function setTab(t){tab=t;$('tShops').setAttribute('aria-pressed',t==='shops');$('tBlog').setAttribute('aria-pressed',t==='blogger');try{history.replaceState(null,'',t==='blogger'?'#blogger':location.pathname+location.search)}catch(e){};render()}
+let posts=[],meta=null,loading=true,tab=({'#blogger':'blogger','#clips':'clips'})[location.hash]||'shops';
+const kindOf=p=>p.kind==='blogger'||p.kind==='clips'?p.kind:'shops';
+function setTab(t){tab=t;$('tShops').setAttribute('aria-pressed',t==='shops');$('tBlog').setAttribute('aria-pressed',t==='blogger');$('tClips').setAttribute('aria-pressed',t==='clips');try{history.replaceState(null,'',t==='shops'?location.pathname+location.search:'#'+t)}catch(e){};render()}
 const F=['age','mem','cat','sort','q','hot'];
 try{const s=JSON.parse(localStorage.getItem('radarF2')||'{}');F.forEach(k=>{if(k in s){const e=$(k);e.type==='checkbox'?e.checked=s[k]:e.value=s[k]}})}catch(e){}
 const save=()=>{try{localStorage.setItem('radarF2',JSON.stringify(Object.fromEntries(F.map(k=>{const e=$(k);return[k,e.type==='checkbox'?e.checked:e.value]}))))}catch(e){}};
@@ -132,6 +133,7 @@ function render(){
   const age=+$('age').value,mem=+$('mem').value,cat=$('cat').value,sort=$('sort').value,q=$('q').value.trim().toLowerCase(),hot=$('hot').checked;
   const now=Date.now()/1000;
   const all=posts.filter(p=>kindOf(p)===tab);
+  $('list').className=tab==='clips'?'clips':'';
   let r=all.filter(p=>now-p.date<=age*86400&&(!mem||(p.members|0)<=mem)&&(!cat||p.category===cat)&&(!hot||p.score>=3)&&(!q||(p.text+' '+p.group).toLowerCase().includes(q)));
   const key={s:p=>p.score,v:p=>p.views,l:p=>p.likes,d:p=>p.date}[sort];
   r.sort((a,b)=>key(b)-key(a));
@@ -150,13 +152,13 @@ function render(){
     <div class="x">×${esc((+p.score).toFixed(1))}<small>к обычным</small></div></div>
     <span class="tag">${esc(p.category)}</span>
     <p class="txt">${esc(p.text)}</p>
-    <div class="nums"><span><b>${fmt(p.views)}</b> просм.</span><span><b>${fmt(p.likes)}</b> лайков</span><span><b>${fmt(p.reposts)}</b> репостов</span><span><b>${fmt(p.comments)}</b> комм.</span></div>
-    <div class="links"><a class="main" href="${esc(safe(p.url))}">Открыть пост</a>${safe(p.product)?`<a href="${esc(p.product)}">Товар</a>`:''}</div>
+    <div class="nums"><span><b>${fmt(p.views)}</b> просм.</span>${p.dur?`<span><b>${p.dur|0}</b> сек</span>`:''}<span><b>${fmt(p.likes)}</b> лайков</span><span><b>${fmt(p.reposts)}</b> репостов</span><span><b>${fmt(p.comments)}</b> комм.</span></div>
+    <div class="links"><a class="main" href="${esc(safe(p.url))}">${p.kind==='clips'?'Смотреть клип':'Открыть пост'}</a>${safe(p.product)?`<a href="${esc(p.product)}">Товар</a>`:''}</div>
   </article>`).join('');
 }
 F.forEach(k=>$(k).addEventListener('input',()=>{save();render()}));
-$('tShops').addEventListener('click',()=>setTab('shops'));$('tBlog').addEventListener('click',()=>setTab('blogger'));
-addEventListener('hashchange',()=>setTab(location.hash==='#blogger'?'blogger':'shops'));setTab(tab);
+$('tShops').addEventListener('click',()=>setTab('shops'));$('tBlog').addEventListener('click',()=>setTab('blogger'));$('tClips').addEventListener('click',()=>setTab('clips'));
+addEventListener('hashchange',()=>setTab(({'#blogger':'blogger','#clips':'clips'})[location.hash]||'shops'));setTab(tab);
 render();
 
 fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{loading=false;posts=Array.isArray(d.posts)?d.posts:[];meta={lastRun:d.lastRun};render()}).catch(()=>{loading=false;render();$('info').textContent='Данные пока не собраны. Первый сбор появится после запуска радара.'});
